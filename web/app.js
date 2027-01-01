@@ -50,7 +50,7 @@ const I18N = {
   en: {
     tagline: "100% Local Reversible Secret Redactor for AI",
     offlineBadge: "Zero Network Calls · Local Only",
-    getProTop: `Pro Pack (${APP_CONFIG.proPriceDisplay})`,
+    getProTop: `Pro Pack (${APP_CONFIG.proPriceSuggested})`,
     heroTitle: "Paste logs & <code>.env</code> into AI without leaking secrets — then restore in 1 click.",
     heroDesc:
       "Detects API keys, DB credentials, JWTs, emails, cards & Korean PII locally in your browser, swaps them with deterministic placeholders like <code>{{OPENAI_KEY_1}}</code>, and unmasks the AI's reply cleanly.",
@@ -86,13 +86,13 @@ const I18N = {
       "1-click Mask & Unmask popup right next to ChatGPT, Claude, and Gemini — no invasive host permissions required.",
     proCard3:
       "Single self-contained HTML file for air-gapped / enterprise machines plus clean commercial-friendly source code.",
-    buyGumroad: `Get Pro Pack — ${APP_CONFIG.proPriceDisplay} (Pay What You Want)`,
+    buyGumroad: `Get Pro Pack — Pay What You Want (${APP_CONFIG.proPriceDisplay}, suggested ${APP_CONFIG.proPriceSuggested})`,
     buyPolar: "Buy via Polar.sh",
   },
   ko: {
     tagline: "AI 채팅용 100% 로컬 가역 비밀정보 마스킹 도구",
     offlineBadge: "네트워크 전송 0건 · 브라우저 로컬 실행",
-    getProTop: `Pro 팩 (${APP_CONFIG.proPriceDisplay})`,
+    getProTop: `Pro 팩 (${APP_CONFIG.proPriceSuggested})`,
     heroTitle: "API 키·<code>.env</code>·로그를 유출 없이 AI에 붙여넣고, 답변은 클릭 한 번에 복원하세요.",
     heroDesc:
       "브라우저 안에서만 API 키, DB 비밀번호, JWT, 이메일, 카드번호, 한국 휴대폰/주민번호를 자동 감지해 <code>{{OPENAI_KEY_1}}</code> 형태로 치환하고, AI가 수정한 결과물을 다시 원본 값으로 안전하게 복원합니다.",
@@ -128,7 +128,7 @@ const I18N = {
       "ChatGPT, Claude, Gemini 사용 중 브라우저 팝업에서 1클릭 마스킹·복원 — 과도한 사이트 접근 권한을 요구하지 않습니다.",
     proCard3:
       "폐쇄망·사내 PC에서도 인터넷 없이 열리는 단일 HTML 파일과 전체 소스 코드가 포함됩니다.",
-    buyGumroad: `Pro 팩 구매 — ${APP_CONFIG.proPriceDisplay} (원하는 금액 후원 가능)`,
+    buyGumroad: `Pro 팩 받기 — 원하는 금액 결제 (${APP_CONFIG.proPriceDisplay}, 권장 ${APP_CONFIG.proPriceSuggested})`,
     buyPolar: "Polar.sh에서 구매",
   },
 };
@@ -178,15 +178,17 @@ function applyLanguage() {
 
 function renderCheckoutLinks() {
   el.buyGumroadBtn.href = APP_CONFIG.gumroadUrl;
-  el.buyPolarBtn.href = APP_CONFIG.polarUrl;
-  if (!APP_CONFIG.isCheckoutLive) {
-    el.checkoutStatusNote.textContent =
-      state.lang === "ko"
-        ? "스토어 체크아웃 링크 연동 준비 완료 — Gumroad/Polar 계정 연결 시 즉시 활성화됩니다."
-        : "Store checkout ready — connect Gumroad/Polar URL in web/config.js to activate live payments.";
+  if (APP_CONFIG.polarUrl) {
+    el.buyPolarBtn.href = APP_CONFIG.polarUrl;
+    el.buyPolarBtn.style.display = "inline-flex";
   } else {
-    el.checkoutStatusNote.textContent = "";
+    el.buyPolarBtn.style.display = "none";
   }
+  el.checkoutStatusNote.textContent = APP_CONFIG.isCheckoutLive
+    ? state.lang === "ko"
+      ? "결제 즉시 ZIP(CLI + Chrome 확장 + 오프라인 HTML + 전체 소스)이 자동 전달됩니다."
+      : "Instant download via Gumroad: CLI + Chrome Extension (MV3) + Air-Gapped HTML + Full Source."
+    : "";
 }
 
 function renderCategoryToggles() {

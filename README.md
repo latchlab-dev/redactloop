@@ -32,7 +32,7 @@ Developers and analysts paste `.env` files, production stack traces, SQL dumps, 
 | Chrome Extension (Manifest V3, zero host-spying permissions) | — | Yes |
 | Single-file air-gapped offline HTML (`redactloop-offline.html`) | — | Yes |
 
-*(Checkout links activate immediately once the LatchLab Gumroad/Polar storefront is published.)*
+**[Get RedactLoop Pro Pack on Gumroad (Pay What You Want — `$1+`, suggested `$5`)](https://latchlab.gumroad.com/l/redactloop-pro)**
 
 ---
 
