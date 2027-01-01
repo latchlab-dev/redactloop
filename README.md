@@ -1,5 +1,7 @@
 # RedactLoop
 
+![RedactLoop Pro Banner](./web/og-preview.jpg)
+
 **100% local reversible secret & PII redactor for ChatGPT, Claude, and Gemini workflows.**
 
 Live Free Web App: **https://latchlab-dev.github.io/redactloop/**
