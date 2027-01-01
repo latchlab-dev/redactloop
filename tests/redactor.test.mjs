@@ -1,6 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { maskText, unmaskText, isValidLuhn, validateCustomRule, scanResidualLeaks } from "../core/redactor.js";
+import {
+  REDACTLOOP_VERSION,
+  maskText,
+  unmaskText,
+  isValidLuhn,
+  validateCustomRule,
+  scanResidualLeaks,
+  buildRotationTicket,
+  encryptVault,
+  decryptVault,
+  isEncryptedVault,
+} from "../core/redactor.js";
+
+test("exports v1.2.0 version constant", () => {
+  assert.equal(REDACTLOOP_VERSION, "1.2.0");
+});
 
 test("masks major cloud, AI, DB, JWT, and email secrets deterministically and restores cleanly", () => {
   const sample = [
@@ -8,6 +23,7 @@ test("masks major cloud, AI, DB, JWT, and email secrets deterministically and re
     "ANTHROPIC_KEY=sk-ant-api03-abcdef1234567890abcdef1234567890",
     "GOOGLE_KEY=AIzaSyD1234567890abcdef1234567890abcdef12",
     "AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE",
+    "STRIPE_WEBHOOK_SECRET=whsec_1234567890abcdef1234567890",
     "DATABASE_URL=postgresql://admin:SuperSecret99!@db.prod.internal:5432/app",
     "CONTACT=founder@example.com",
     "REPEAT_CONTACT=founder@example.com",
@@ -22,21 +38,19 @@ test("masks major cloud, AI, DB, JWT, and email secrets deterministically and re
   assert.ok(masked.maskedText.includes("{{ANTHROPIC_KEY_1}}"));
   assert.ok(masked.maskedText.includes("{{GOOGLE_API_KEY_1}}"));
   assert.ok(masked.maskedText.includes("{{AWS_KEY_1}}"));
+  assert.ok(masked.maskedText.includes("{{STRIPE_KEY_1}}"));
   assert.ok(masked.maskedText.includes("{{DB_URI_1}}"));
   assert.ok(masked.maskedText.includes("{{JWT_TOKEN_1}}"));
   assert.ok(masked.maskedText.includes("{{IP_ADDR_1}}"));
-  // Loopback should NOT be masked
   assert.ok(masked.maskedText.includes("LOCAL_IP=127.0.0.1"));
-  // Repeated email gets same deterministic placeholder
   const emailOccurrences = masked.maskedText.match(/\{\{EMAIL_1\}\}/g) || [];
   assert.equal(emailOccurrences.length, 2);
 
-  // Ensure zero raw secrets leaked into masked text
   assert.ok(!masked.maskedText.includes("SuperSecret99!"));
   assert.ok(!masked.maskedText.includes("AKIAIOSFODNN7EXAMPLE"));
+  assert.ok(!masked.maskedText.includes("whsec_"));
   assert.ok(!masked.maskedText.includes("founder@example.com"));
 
-  // Simulate AI editing the config and returning placeholders
   const aiReply = masked.maskedText + "\n# AI added retry timeout\nRETRY_MS=3000";
   const restored = unmaskText(aiReply, masked.vault);
   assert.equal(restored.restoredText, sample + "\n# AI added retry timeout\nRETRY_MS=3000");
@@ -48,7 +62,7 @@ test("masks Korean PII (phone numbers and valid RRN) accurately", () => {
   const masked = maskText(input);
   assert.ok(masked.maskedText.includes("{{KR_PHONE_1}}"));
   assert.ok(masked.maskedText.includes("{{KR_RRN_1}}"));
-  assert.ok(masked.maskedText.includes("123456-9999999")); // invalid gender/month ignored
+  assert.ok(masked.maskedText.includes("123456-9999999"));
   const restored = unmaskText(masked.maskedText, masked.vault);
   assert.equal(restored.restoredText, input);
 });
@@ -96,17 +110,60 @@ test("validates custom regex safely", () => {
   assert.equal(validateCustomRule("[unclosed").valid, false);
 });
 
-test("scanResidualLeaks flags unmasked literal prefixes and passes clean masked output", () => {
-  const sample = "Header uses sk-proj-1234567890abcdef1234567890abcdef and AWS=AKIAIOSFODNN7EXAMPLE";
-  // Disable AI keys so the inline OpenAI prefix survives redaction
-  const partial = maskText(sample, { enabledCategories: { ai_key: false } });
+test("scanResidualLeaks flags unmasked literal prefixes with provider metadata and passes clean output", () => {
+  const sample = "Header uses sk-proj-1234567890abcdef1234567890abcdef and whsec_abcdef1234567890 and AWS=AKIAIOSFODNN7EXAMPLE";
+  const partial = maskText(sample, { enabledCategories: { ai_key: false, cloud_key: false } });
   const leakAudit = scanResidualLeaks(partial.maskedText);
   assert.equal(leakAudit.clean, false);
-  assert.ok(leakAudit.hits.some((h) => h.label === "sk-"));
+  const openaiHit = leakAudit.hits.find((h) => h.id === "openai_key");
+  const stripeHit = leakAudit.hits.find((h) => h.id === "stripe_key");
+  assert.ok(openaiHit);
+  assert.equal(openaiHit.provider, "OpenAI");
+  assert.ok(openaiHit.revokeUrl.includes("platform.openai.com"));
+  assert.ok(stripeHit);
+  assert.equal(stripeHit.provider, "Stripe");
 
-  // With default categories enabled, output passes residual audit cleanly
   const clean = maskText(sample);
   const cleanAudit = scanResidualLeaks(clean.maskedText);
   assert.equal(cleanAudit.clean, true);
   assert.equal(cleanAudit.totalHits, 0);
+});
+
+test("buildRotationTicket generates actionable secret-free Markdown checklist in EN and KO", () => {
+  const fakeKey = "sk-proj-1234567890abcdef1234567890abcdef";
+  const fakeDb = "postgresql://admin:SuperSecret99!@db.prod.internal:5432/app";
+  const snippet = `OPENAI_API_KEY="${fakeKey}"\nDATABASE_URL="${fakeDb}"\nAWS=AKIAIOSFODNN7EXAMPLE`;
+
+  const ticketEn = buildRotationTicket(snippet, { lang: "en", timestamp: "2027-01-02T00:00:00Z" });
+  assert.equal(ticketEn.totalItems, 3);
+  assert.ok(ticketEn.markdown.includes("OpenAI"));
+  assert.ok(ticketEn.markdown.includes("AWS IAM"));
+  assert.ok(ticketEn.markdown.includes("Database Credentials"));
+  assert.ok(ticketEn.markdown.includes("https://platform.openai.com/api-keys"));
+  // Guarantee ZERO raw secret values leak into the rotation ticket
+  assert.ok(!ticketEn.markdown.includes(fakeKey));
+  assert.ok(!ticketEn.markdown.includes("SuperSecret99!"));
+  assert.ok(!ticketEn.markdown.includes("AKIAIOSFODNN7EXAMPLE"));
+
+  const ticketKo = buildRotationTicket(snippet, { lang: "ko", timestamp: "2027-01-02T00:00:00Z" });
+  assert.ok(ticketKo.markdown.includes("시크릿 키 로테이션 티켓"));
+  assert.ok(!ticketKo.markdown.includes(fakeKey));
+});
+
+test("encryptVault and decryptVault round-trip securely via Web Crypto AES-256-GCM", async () => {
+  const sample = 'OPENAI_API_KEY="sk-proj-1234567890abcdef1234567890abcdef"';
+  const masked = maskText(sample);
+  const envelope = await encryptVault(masked.vault, "correct-horse-battery-staple");
+
+  assert.equal(isEncryptedVault(envelope), true);
+  assert.equal(isEncryptedVault(masked.vault), false);
+  assert.equal(envelope.cipher, "AES-256-GCM");
+  // Ciphertext JSON must never contain plaintext secret
+  assert.ok(!JSON.stringify(envelope).includes("sk-proj-1234567890abcdef"));
+
+  const restoredVault = await decryptVault(envelope, "correct-horse-battery-staple");
+  assert.deepEqual(restoredVault.tokenToValue, masked.vault.tokenToValue);
+
+  await assert.rejects(() => decryptVault(envelope, "wrong-passphrase"));
+  await assert.rejects(() => encryptVault(masked.vault, "   "));
 });

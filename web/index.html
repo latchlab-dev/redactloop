@@ -83,6 +83,22 @@
       </article>
     </section>
 
+    <!-- ROTATION INCIDENT TICKET WORKFLOW (SECRET-FREE) -->
+    <section id="rotationPanel" class="panel rotation-panel hidden" aria-live="polite">
+      <div class="panel-header">
+        <div>
+          <span class="step-badge badge-warn">ROTATION WORKFLOW</span>
+          <h3 data-i18n="rotationTitle">Already Sent a Secret? Rotation Incident Ticket</h3>
+        </div>
+        <div class="vault-actions">
+          <button id="copyRotationBtn" class="btn btn-primary btn-sm" type="button" data-i18n="copyRotation">Copy Markdown Ticket</button>
+          <button id="closeRotationBtn" class="btn btn-ghost btn-sm" type="button" data-i18n="closeBtn">Close</button>
+        </div>
+      </div>
+      <p class="hint" data-i18n="rotationSub">Once a real key reaches an external prompt, redaction cannot undo exposure — treat it as a rotation ticket. Zero raw secret values are included below.</p>
+      <div id="rotationChecklist" class="rotation-list"></div>
+    </section>
+
     <!-- STEP 2: UNMASK AI REPLY -->
     <section class="workspace-grid restore-section">
       <article class="panel">
@@ -141,14 +157,18 @@
         <div class="panel-header">
           <h3 data-i18n="vaultTitle">Local Session Vault</h3>
           <div class="vault-actions">
-            <button id="exportVaultBtn" class="btn btn-ghost btn-sm" type="button" data-i18n="exportVault">Export JSON</button>
+            <button id="openRotationTicketBtn" class="btn btn-ghost btn-sm" type="button" data-i18n="rotationBtn">Rotation Ticket</button>
+            <button id="exportVaultBtn" class="btn btn-ghost btn-sm" type="button" data-i18n="exportVault">Export Encrypted</button>
             <label class="btn btn-ghost btn-sm file-label">
               <span data-i18n="importVault">Import JSON</span>
               <input id="importVaultInput" type="file" accept="application/json" hidden />
             </label>
           </div>
         </div>
-        <p class="hint" data-i18n="vaultHint">Stored in memory only — refreshing or wiping clears all secrets immediately.</p>
+        <div class="vault-meta-row">
+          <p class="hint" data-i18n="vaultHint">Stored in memory only — refreshing or wiping clears all secrets immediately.</p>
+          <button id="autoWipeToggle" class="stat-badge autowipe-pill" type="button" title="Toggle 15-minute inactivity auto-wipe">Auto-Wipe: 15:00</button>
+        </div>
         <div id="vaultTable" class="vault-table">
           <div class="empty-state" data-i18n="vaultEmpty">No secrets detected yet. Paste text above to populate the local vault.</div>
         </div>
@@ -160,20 +180,20 @@
       <div class="pro-badge" data-i18n="proBadge">LAUNCH OFFER · ONE-TIME PAYMENT</div>
       <h2 data-i18n="proTitle">Take RedactLoop into your Terminal, CI &amp; Browser</h2>
       <p class="pro-sub" data-i18n="proSub">
-        The web app is free forever. Upgrade to the <strong>RedactLoop Pro Pack</strong> for local terminal pipes, automated CI secret checks, a Chrome Extension for ChatGPT/Claude/Gemini, and a single-file air-gapped HTML build.
+        The web app is free forever. Upgrade to the <strong>RedactLoop Pro Pack</strong> for local terminal pipes, AES-256-GCM encrypted CLI vaults, automated CI secret checks, a Chrome Extension for ChatGPT/Claude/Gemini, and a single-file air-gapped HTML build.
       </p>
       <div class="pro-cards">
         <div class="pro-card">
-          <h3>CLI &amp; CI Secret Gate</h3>
-          <p data-i18n="proCard1">Pipe <code>cat .env | redactloop mask</code>, restore AI edits from stdin, and run <code>redactloop check</code> in pre-commit or CI hooks with zero dependencies.</p>
+          <h3>CLI, Encrypted Vault &amp; CI Gate</h3>
+          <p data-i18n="proCard1">Pipe <code>cat .env | redactloop mask --passphrase-env</code>, run <code>redactloop rotate</code> for instant rotation tickets, and gate CI/pre-commit with <code>redactloop check</code>.</p>
         </div>
         <div class="pro-card">
           <h3>Chrome Extension (MV3)</h3>
-          <p data-i18n="proCard2">1-click Mask &amp; Unmask popup right next to ChatGPT, Claude, and Gemini — no host spying permissions required.</p>
+          <p data-i18n="proCard2">1-click Mask &amp; Unmask popup right next to ChatGPT, Claude, and Gemini — with built-in residual leak blocking and zero host-spying permissions.</p>
         </div>
         <div class="pro-card">
           <h3>Offline HTML + Full Source</h3>
-          <p data-i18n="proCard3">Single self-contained HTML file for air-gapped / enterprise machines plus clean MIT-style commercial source code.</p>
+          <p data-i18n="proCard3">Single self-contained HTML file for air-gapped / enterprise machines plus clean commercial-friendly source code.</p>
         </div>
       </div>
       <div class="pro-cta-row">
@@ -189,7 +209,7 @@
   </main>
 
   <footer class="footer">
-    <span>RedactLoop v1.1.0 by LatchLab · 100% local execution · <a href="https://github.com/latchlab-dev/redactloop" target="_blank" rel="noopener noreferrer" style="color:#93c5fd;">Open Source Core on GitHub</a></span>
+    <span>RedactLoop v1.2.0 by LatchLab · 100% local execution · <a href="https://github.com/latchlab-dev/redactloop" target="_blank" rel="noopener noreferrer" style="color:#93c5fd;">Open Source Core on GitHub</a></span>
   </footer>
 
   <script type="module" src="./app.js"></script>

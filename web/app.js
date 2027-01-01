@@ -7,6 +7,10 @@ import {
   redactPreview,
   validateCustomRule,
   scanResidualLeaks,
+  buildRotationTicket,
+  encryptVault,
+  decryptVault,
+  isEncryptedVault,
 } from "../core/redactor.js";
 import { APP_CONFIG } from "./config.js";
 
@@ -47,6 +51,8 @@ Retry target: postgres://billing:TopSecretPwd99@10.0.4.12:5432/billing_db`,
 접속 IP: 211.45.120.88`,
 };
 
+const AUTO_WIPE_MS = 15 * 60 * 1000;
+
 const I18N = {
   en: {
     tagline: "100% Local Reversible Secret Redactor for AI",
@@ -62,6 +68,12 @@ const I18N = {
     maskNow: "Mask Secrets",
     step1OutTitle: "Masked Output",
     copyMasked: "Copy Safe Text",
+    rotationTitle: "Already Sent a Secret? Rotation Incident Ticket",
+    rotationSub:
+      "Once a real key reaches an external prompt, redaction cannot undo exposure — treat it as a rotation ticket. Zero raw secret values are included below.",
+    copyRotation: "Copy Markdown Ticket",
+    closeBtn: "Close",
+    rotationBtn: "Rotation Ticket",
     step2Title: "Paste AI Reply (with Placeholders)",
     simulateAi: "Simulate AI Reply",
     step2Hint: "Uses your active local vault tokens automatically.",
@@ -73,18 +85,18 @@ const I18N = {
     customRuleTitle: "Custom Regex Rule & Allowlist",
     addRule: "Add",
     vaultTitle: "Local Session Vault",
-    exportVault: "Export JSON",
+    exportVault: "Export Encrypted",
     importVault: "Import JSON",
     vaultHint: "Stored in memory only — refreshing or wiping clears all secrets immediately.",
     vaultEmpty: "No secrets detected yet. Paste text above to populate the local vault.",
     proBadge: "LAUNCH OFFER · ONE-TIME PAYMENT",
     proTitle: "Take RedactLoop into your Terminal, CI & Browser",
     proSub:
-      "The web app is free forever. Upgrade to the <strong>RedactLoop Pro Pack</strong> for local terminal pipes, automated CI secret checks, a Chrome Extension for ChatGPT/Claude/Gemini, and a single-file air-gapped HTML build.",
+      "The web app is free forever. Upgrade to the <strong>RedactLoop Pro Pack</strong> for local terminal pipes, AES-256-GCM encrypted CLI vaults, automated CI secret checks, a Chrome Extension for ChatGPT/Claude/Gemini, and a single-file air-gapped HTML build.",
     proCard1:
-      "Pipe <code>cat .env | redactloop mask</code>, restore AI edits from stdin, and run <code>redactloop check</code> in pre-commit or CI hooks with zero dependencies.",
+      "Pipe <code>cat .env | redactloop mask --passphrase-env</code>, run <code>redactloop rotate</code> for instant rotation tickets, and gate CI/pre-commit with <code>redactloop check</code>.",
     proCard2:
-      "1-click Mask & Unmask popup right next to ChatGPT, Claude, and Gemini — no invasive host permissions required.",
+      "1-click Mask & Unmask popup right next to ChatGPT, Claude, and Gemini — with built-in residual leak blocking and zero host-spying permissions.",
     proCard3:
       "Single self-contained HTML file for air-gapped / enterprise machines plus clean commercial-friendly source code.",
     buyGumroad: `Get Pro Pack — Pay What You Want (${APP_CONFIG.proPriceDisplay}, suggested ${APP_CONFIG.proPriceSuggested})`,
@@ -104,6 +116,12 @@ const I18N = {
     maskNow: "비밀정보 마스킹",
     step1OutTitle: "AI 전달용 마스킹 결과",
     copyMasked: "안전 텍스트 복사",
+    rotationTitle: "이미 키를 전송했나요? 키 로테이션 티켓",
+    rotationSub:
+      "실제 키가 외부 프롬프트에 한 번 전송되었다면 마스킹으로 되돌릴 수 없으므로 즉시 재발급(Rotation)이 필요합니다. 아래 티켓에는 원본 키 값이 포함되지 않습니다.",
+    copyRotation: "마크다운 티켓 복사",
+    closeBtn: "닫기",
+    rotationBtn: "로테이션 티켓",
     step2Title: "AI 답변 붙여넣기 (치환 토큰 포함)",
     simulateAi: "AI 답변 예시 넣기",
     step2Hint: "현재 세션 볼트의 토큰을 자동으로 매칭해 복원합니다.",
@@ -115,18 +133,18 @@ const I18N = {
     customRuleTitle: "사용자 정의 정규식 & 예외(Allowlist)",
     addRule: "추가",
     vaultTitle: "로컬 세션 볼트",
-    exportVault: "JSON 내보내기",
+    exportVault: "암호화 내보내기",
     importVault: "JSON 불러오기",
     vaultHint: "메모리에만 임시 보관되며 새로고침 또는 초기화 시 즉시 삭제됩니다.",
     vaultEmpty: "아직 감지된 민감 정보가 없습니다. 위에 텍스트를 붙여넣어 보세요.",
     proBadge: "런칭 특가 · 1회 결제 (구독 없음)",
     proTitle: "터미널 · CI · 크롬 확장으로 워크플로우를 확장하세요",
     proSub:
-      "웹 도구는 평생 무료입니다. <strong>RedactLoop Pro 팩</strong>에는 터미널 파이프라인 CLI, 커밋/CI 시크릿 검사기, ChatGPT·Claude·Gemini용 Chrome 확장프로그램, 오프라인 단일 HTML 파일이 모두 포함됩니다.",
+      "웹 도구는 평생 무료입니다. <strong>RedactLoop Pro 팩</strong>에는 AES-256-GCM 암호화 볼트 지원 터미널 CLI, 커밋/CI 시크릿 검사기, ChatGPT·Claude·Gemini용 Chrome 확장프로그램, 오프라인 단일 HTML 파일이 모두 포함됩니다.",
     proCard1:
-      "<code>cat .env | redactloop mask</code> 파이프, AI 결과 복원, CI/pre-commit 시크릿 유출 차단(<code>check</code>)을 외부 패키지 없이 실행합니다.",
+      "<code>cat .env | redactloop mask --passphrase-env</code> 암호화 파이프, <code>redactloop rotate</code> 로테이션 티켓 생성, CI 유출 차단(<code>check</code>)을 외부 패키지 없이 실행합니다.",
     proCard2:
-      "ChatGPT, Claude, Gemini 사용 중 브라우저 팝업에서 1클릭 마스킹·복원 — 과도한 사이트 접근 권한을 요구하지 않습니다.",
+      "ChatGPT, Claude, Gemini 옆 팝업에서 1클릭 마스킹·복원 및 잔여 접두어 유출 자동 차단 — 과도한 사이트 접근 권한을 요구하지 않습니다.",
     proCard3:
       "폐쇄망·사내 PC에서도 인터넷 없이 열리는 단일 HTML 파일과 전체 소스 코드가 포함됩니다.",
     buyGumroad: `Pro 팩 받기 — 원하는 금액 결제 (${APP_CONFIG.proPriceDisplay}, 권장 ${APP_CONFIG.proPriceSuggested})`,
@@ -139,6 +157,11 @@ const state = {
   enabledCategories: getDefaultEnabledCategories(),
   customRules: [],
   vault: createVault(),
+  lastFindings: [],
+  lastAudit: { clean: true, totalHits: 0, hits: [] },
+  lastTicket: null,
+  autoWipeEnabled: true,
+  lastActivityAt: Date.now(),
 };
 
 const el = {
@@ -160,10 +183,59 @@ const el = {
   customRulesList: document.getElementById("customRulesList"),
   allowlistInput: document.getElementById("allowlistInput"),
   vaultTable: document.getElementById("vaultTable"),
+  autoWipeToggle: document.getElementById("autoWipeToggle"),
+  rotationPanel: document.getElementById("rotationPanel"),
+  rotationChecklist: document.getElementById("rotationChecklist"),
+  copyRotationBtn: document.getElementById("copyRotationBtn"),
+  closeRotationBtn: document.getElementById("closeRotationBtn"),
+  openRotationTicketBtn: document.getElementById("openRotationTicketBtn"),
   buyGumroadBtn: document.getElementById("buyGumroadBtn"),
   buyPolarBtn: document.getElementById("buyPolarBtn"),
   checkoutStatusNote: document.getElementById("checkoutStatusNote"),
 };
+
+function touchActivity() {
+  state.lastActivityAt = Date.now();
+  renderAutoWipePill();
+}
+
+function renderAutoWipePill() {
+  const hasSecrets = Object.keys(state.vault.tokenToValue).length > 0;
+  if (!state.autoWipeEnabled) {
+    el.autoWipeToggle.classList.add("off");
+    el.autoWipeToggle.textContent = state.lang === "ko" ? "자동 삭제: 꺼짐" : "Auto-Wipe: OFF";
+    return;
+  }
+  el.autoWipeToggle.classList.remove("off");
+  if (!hasSecrets) {
+    el.autoWipeToggle.textContent = state.lang === "ko" ? "자동 삭제: 15분 대기" : "Auto-Wipe: 15m idle";
+    return;
+  }
+  const remainMs = Math.max(0, AUTO_WIPE_MS - (Date.now() - state.lastActivityAt));
+  const totalSec = Math.ceil(remainMs / 1000);
+  const mm = String(Math.floor(totalSec / 60)).padStart(2, "0");
+  const ss = String(totalSec % 60).padStart(2, "0");
+  el.autoWipeToggle.textContent = state.lang === "ko" ? `자동 삭제: ${mm}:${ss}` : `Auto-Wipe: ${mm}:${ss}`;
+}
+
+function wipeSession(notice = "") {
+  state.vault = createVault();
+  state.lastFindings = [];
+  state.lastAudit = { clean: true, totalHits: 0, hits: [] };
+  state.lastTicket = null;
+  el.rawInput.value = "";
+  el.maskedOutput.value = "";
+  el.aiReplyInput.value = "";
+  el.restoredOutput.value = "";
+  el.categoryBadges.innerHTML = "";
+  el.unknownTokensWarning.textContent = notice;
+  el.inputStats.textContent = "0 chars";
+  el.maskedStats.textContent = state.lang === "ko" ? "0건 마스킹" : "0 secrets masked";
+  el.restoreStats.textContent = state.lang === "ko" ? "0건 복원됨" : "0 restored";
+  el.rotationPanel.classList.add("hidden");
+  renderVault();
+  renderAutoWipePill();
+}
 
 function applyLanguage() {
   const dict = I18N[state.lang];
@@ -175,6 +247,10 @@ function applyLanguage() {
   });
   renderCategoryToggles();
   renderCheckoutLinks();
+  renderAutoWipePill();
+  if (!el.rotationPanel.classList.contains("hidden")) {
+    renderRotationTicket();
+  }
 }
 
 function renderCheckoutLinks() {
@@ -249,7 +325,55 @@ function renderVault() {
   }
 }
 
+function renderRotationTicket(forceOpen = false) {
+  const ticket = buildRotationTicket(
+    { hits: state.lastAudit.hits, findings: state.lastFindings },
+    { lang: state.lang }
+  );
+  state.lastTicket = ticket;
+  el.rotationChecklist.innerHTML = "";
+
+  if (ticket.items.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "empty-state";
+    empty.textContent =
+      state.lang === "ko"
+        ? "감지된 로테이션 대상 자격증명 패턴이 없습니다."
+        : "No rotatable credential patterns detected in the current input.";
+    el.rotationChecklist.appendChild(empty);
+  } else {
+    for (const item of ticket.items) {
+      const row = document.createElement("div");
+      row.className = "rotation-item";
+      const body = document.createElement("div");
+      const title = document.createElement("strong");
+      const refs = item.tokens.length ? ` (${item.tokens.join(", ")})` : "";
+      title.textContent = `[${item.severity.toUpperCase()}] ${item.provider} ×${item.count}${refs}`;
+      const desc = document.createElement("div");
+      desc.className = "hint";
+      desc.style.marginTop = "0.2rem";
+      desc.textContent = state.lang === "ko" ? item.actionKo : item.action;
+      body.append(title, desc);
+      row.appendChild(body);
+      if (item.revokeUrl) {
+        const link = document.createElement("a");
+        link.href = item.revokeUrl;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = state.lang === "ko" ? "키 교체 콘솔 ↗" : "Revoke / Rotate ↗";
+        row.appendChild(link);
+      }
+      el.rotationChecklist.appendChild(row);
+    }
+  }
+
+  if (forceOpen) {
+    el.rotationPanel.classList.remove("hidden");
+  }
+}
+
 function runMask(resetVault = false) {
+  touchActivity();
   const raw = el.rawInput.value;
   el.inputStats.textContent = `${raw.length.toLocaleString()} chars`;
   const allowlist = el.allowlistInput.value
@@ -265,6 +389,7 @@ function runMask(resetVault = false) {
   });
 
   state.vault = res.vault;
+  state.lastFindings = res.findings;
   el.maskedOutput.value = res.maskedText;
   el.maskedStats.textContent =
     state.lang === "ko"
@@ -273,6 +398,7 @@ function runMask(resetVault = false) {
 
   el.categoryBadges.innerHTML = "";
   const audit = scanResidualLeaks(res.maskedText);
+  state.lastAudit = audit;
   const auditBadge = document.createElement("span");
   auditBadge.className = "stat-badge";
   if (audit.clean) {
@@ -282,11 +408,14 @@ function runMask(resetVault = false) {
   } else {
     auditBadge.style.borderColor = "rgba(245, 158, 11, 0.65)";
     auditBadge.style.color = "#fcd34d";
+    auditBadge.style.cursor = "pointer";
     const labels = audit.hits.map((h) => h.label).join(", ");
     auditBadge.textContent =
       state.lang === "ko"
-        ? `주의: 잔여 패턴 감지 (${labels}) — 이미 전송했다면 키를 교체하세요`
-        : `Warning: residual prefix (${labels}) — rotate key if already sent`;
+        ? `주의: 잔여 패턴 감지 (${labels}) — 클릭해 로테이션 티켓 열기`
+        : `Warning: residual prefix (${labels}) — click for rotation ticket`;
+    auditBadge.addEventListener("click", () => renderRotationTicket(true));
+    renderRotationTicket(true);
   }
   el.categoryBadges.appendChild(auditBadge);
 
@@ -297,10 +426,14 @@ function runMask(resetVault = false) {
     el.categoryBadges.appendChild(b);
   }
   renderVault();
+  if (!el.rotationPanel.classList.contains("hidden") && audit.clean) {
+    renderRotationTicket(false);
+  }
   if (el.aiReplyInput.value.trim()) runUnmask();
 }
 
 function runUnmask() {
+  touchActivity();
   const res = unmaskText(el.aiReplyInput.value, state.vault);
   el.restoredOutput.value = res.restoredText;
   el.restoreStats.textContent =
@@ -343,11 +476,53 @@ document.getElementById("unmaskBtn").addEventListener("click", runUnmask);
 el.allowlistInput.addEventListener("input", () => runMask(true));
 
 document.getElementById("copyMaskedBtn").addEventListener("click", (e) => {
-  copyText(el.maskedOutput.value, e.currentTarget);
+  const masked = el.maskedOutput.value;
+  if (!masked) return;
+  const audit = scanResidualLeaks(masked);
+  if (!audit.clean) {
+    const labels = audit.hits.map((h) => h.label).join(", ");
+    const msg =
+      state.lang === "ko"
+        ? `경고: 마스킹된 결과에 잔여 시크릿 접두어(${labels})가 남아 있습니다.\n외부 AI에 전송하면 즉시 키 로테이션이 필요합니다.\n그래도 클립보드에 복사하시겠습니까?`
+        : `WARNING: Residual secret prefix (${labels}) survived in the masked output.\nIf pasted into an external LLM, you must rotate those keys immediately.\nCopy to clipboard anyway?`;
+    if (!window.confirm(msg)) {
+      renderRotationTicket(true);
+      return;
+    }
+  }
+  copyText(masked, e.currentTarget);
 });
+
 document.getElementById("copyRestoredBtn").addEventListener("click", (e) => {
   copyText(el.restoredOutput.value, e.currentTarget);
 });
+
+el.openRotationTicketBtn.addEventListener("click", () => renderRotationTicket(true));
+el.closeRotationBtn.addEventListener("click", () => el.rotationPanel.classList.add("hidden"));
+el.copyRotationBtn.addEventListener("click", (e) => {
+  if (!state.lastTicket) renderRotationTicket(false);
+  if (state.lastTicket) copyText(state.lastTicket.markdown, e.currentTarget);
+});
+
+el.autoWipeToggle.addEventListener("click", () => {
+  state.autoWipeEnabled = !state.autoWipeEnabled;
+  touchActivity();
+});
+
+setInterval(() => {
+  if (!state.autoWipeEnabled) return;
+  const hasSecrets = Object.keys(state.vault.tokenToValue).length > 0;
+  if (!hasSecrets) return;
+  if (Date.now() - state.lastActivityAt >= AUTO_WIPE_MS) {
+    wipeSession(
+      state.lang === "ko"
+        ? "15분 동안 활동이 없어 로컬 메모리 볼트를 자동으로 안전 삭제했습니다."
+        : "Local in-memory vault auto-wiped after 15 minutes of inactivity."
+    );
+  } else {
+    renderAutoWipePill();
+  }
+}, 1000);
 
 document.querySelectorAll("[data-sample]").forEach((btn) => {
   btn.addEventListener("click", () => {
@@ -356,7 +531,8 @@ document.querySelectorAll("[data-sample]").forEach((btn) => {
     runMask(true);
     el.aiReplyInput.value = "";
     el.restoredOutput.value = "";
-    el.restoreStats.textContent = "0 restored";
+    el.restoreStats.textContent = state.lang === "ko" ? "0건 복원됨" : "0 restored";
+    el.rotationPanel.classList.add("hidden");
   });
 });
 
@@ -373,19 +549,7 @@ document.getElementById("demoAiReplyBtn").addEventListener("click", () => {
   runUnmask();
 });
 
-document.getElementById("clearAllBtn").addEventListener("click", () => {
-  state.vault = createVault();
-  el.rawInput.value = "";
-  el.maskedOutput.value = "";
-  el.aiReplyInput.value = "";
-  el.restoredOutput.value = "";
-  el.categoryBadges.innerHTML = "";
-  el.unknownTokensWarning.textContent = "";
-  el.inputStats.textContent = "0 chars";
-  el.maskedStats.textContent = "0 secrets masked";
-  el.restoreStats.textContent = "0 restored";
-  renderVault();
-});
+document.getElementById("clearAllBtn").addEventListener("click", () => wipeSession(""));
 
 el.addCustomRuleBtn.addEventListener("click", () => {
   const name = el.customRuleName.value.trim() || "CUSTOM";
@@ -403,59 +567,33 @@ el.addCustomRuleBtn.addEventListener("click", () => {
   runMask(true);
 });
 
-async function deriveAesKey(passphrase, salt) {
-  const enc = new TextEncoder();
-  const baseKey = await crypto.subtle.importKey("raw", enc.encode(passphrase), "PBKDF2", false, ["deriveKey"]);
-  return crypto.subtle.deriveKey(
-    { name: "PBKDF2", salt, iterations: 120000, hash: "SHA-256" },
-    baseKey,
-    { name: "AES-GCM", length: 256 },
-    false,
-    ["encrypt", "decrypt"]
-  );
-}
-
-function bytesToBase64(bytes) {
-  let bin = "";
-  bytes.forEach((b) => { bin += String.fromCharCode(b); });
-  return btoa(bin);
-}
-
-function base64ToBytes(b64) {
-  const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
-
 document.getElementById("exportVaultBtn").addEventListener("click", async () => {
   const promptMsg =
     state.lang === "ko"
-      ? "볼트에는 실제 비밀값이 포함됩니다. AES-GCM 암호화 비밀번호를 입력하세요 (비워두면 평문 JSON으로 저장):"
-      : "This vault contains real secrets. Enter a passphrase to encrypt with AES-GCM (leave blank for plain JSON):";
+      ? "복원 볼트는 원본 키가 담긴 비밀 저장소입니다.\nAES-256-GCM 암호화 비밀번호를 입력하세요 (권장, 비워두면 평문 경고 후 진행):"
+      : "A reversible vault is a key store holding your raw secrets.\nEnter an AES-256-GCM encryption passphrase (strongly recommended):";
   const passphrase = window.prompt(promptMsg, "");
   if (passphrase === null) return; // Cancelled
 
   let payload = state.vault;
   let filename = "redactloop-vault.local.json";
-  if (passphrase.trim() && window.crypto?.subtle) {
-    const salt = crypto.getRandomValues(new Uint8Array(16));
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const key = await deriveAesKey(passphrase, salt);
-    const cipherBuf = await crypto.subtle.encrypt(
-      { name: "AES-GCM", iv },
-      key,
-      new TextEncoder().encode(JSON.stringify(state.vault))
-    );
-    payload = {
-      format: "redactloop-encrypted-vault-v1",
-      kdf: "PBKDF2-SHA256-120000",
-      cipher: "AES-256-GCM",
-      salt: bytesToBase64(salt),
-      iv: bytesToBase64(iv),
-      ciphertext: bytesToBase64(new Uint8Array(cipherBuf)),
-    };
-    filename = "redactloop-vault.encrypted.json";
+  if (passphrase.trim()) {
+    try {
+      payload = await encryptVault(state.vault, passphrase);
+      filename = "redactloop-vault.encrypted.json";
+    } catch {
+      el.unknownTokensWarning.textContent =
+        state.lang === "ko"
+          ? "Web Crypto 암호화를 사용할 수 없는 환경입니다."
+          : "Web Crypto encryption is unavailable in this browser context.";
+      return;
+    }
+  } else {
+    const confirmPlain =
+      state.lang === "ko"
+        ? "경고: 비밀번호 없이 내보내면 실제 비밀값이 평문 JSON으로 디스크에 저장됩니다.\n정말 평문으로 저장하시겠습니까?"
+        : "WARNING: Leaving the passphrase blank writes raw secrets in PLAINTEXT JSON to disk.\nAre you sure you want an unencrypted export?";
+    if (!window.confirm(confirmPlain)) return;
   }
 
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
@@ -472,22 +610,17 @@ document.getElementById("importVaultInput").addEventListener("change", async (e)
   if (!file) return;
   try {
     let parsed = JSON.parse(await file.text());
-    if (parsed && parsed.format === "redactloop-encrypted-vault-v1") {
+    if (isEncryptedVault(parsed)) {
       const pass = window.prompt(
         state.lang === "ko" ? "암호화된 볼트 비밀번호를 입력하세요:" : "Enter passphrase to decrypt vault:",
         ""
       );
       if (!pass) return;
-      const key = await deriveAesKey(pass, base64ToBytes(parsed.salt));
-      const plainBuf = await crypto.subtle.decrypt(
-        { name: "AES-GCM", iv: base64ToBytes(parsed.iv) },
-        key,
-        base64ToBytes(parsed.ciphertext)
-      );
-      parsed = JSON.parse(new TextDecoder().decode(plainBuf));
+      parsed = await decryptVault(parsed, pass);
     }
     state.vault = createVault(parsed);
     el.unknownTokensWarning.textContent = "";
+    touchActivity();
     renderVault();
     if (el.aiReplyInput.value.trim()) runUnmask();
   } catch {
