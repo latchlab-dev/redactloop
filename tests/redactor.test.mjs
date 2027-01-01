@@ -97,8 +97,8 @@ test("validates custom regex safely", () => {
 });
 
 test("scanResidualLeaks flags unmasked literal prefixes and passes clean masked output", () => {
-  const sample = "KEY=sk-proj-1234567890abcdef1234567890abcdef\nAWS=AKIAIOSFODNN7EXAMPLE";
-  // Disable AI keys so OpenAI prefix leaks through
+  const sample = "Header uses sk-proj-1234567890abcdef1234567890abcdef and AWS=AKIAIOSFODNN7EXAMPLE";
+  // Disable AI keys so the inline OpenAI prefix survives redaction
   const partial = maskText(sample, { enabledCategories: { ai_key: false } });
   const leakAudit = scanResidualLeaks(partial.maskedText);
   assert.equal(leakAudit.clean, false);
