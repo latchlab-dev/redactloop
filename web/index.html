@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RedactLoop — Local Reversible Secret & PII Redactor for AI Chats</title>
+  <meta name="description" content="Mask API keys, .env secrets, JWTs, DB URLs, and PII locally before pasting into ChatGPT, Claude, or Gemini — then restore real values in 1 click. 100% client-side, zero network calls." />
+  <meta property="og:title" content="RedactLoop — Local Reversible Secret & PII Redactor for AI Chats" />
+  <meta property="og:description" content="Mask API keys, .env secrets, JWTs, DB URLs & PII locally before pasting into AI — restore real values in 1 click. Zero network calls." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://latchlab-dev.github.io/redactloop/" />
+  <meta property="og:image" content="https://latchlab-dev.github.io/redactloop/og-preview.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo-mark" aria-hidden="true">RL</div>
+      <div>
+        <div class="brand-name">RedactLoop</div>
+        <div class="brand-sub" data-i18n="tagline">100% Local Reversible Secret Redactor for AI</div>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span class="trust-pill" title="Zero outbound requests. Inspect Network tab or use offline.">
+        <span class="dot"></span>
+        <span data-i18n="offlineBadge">Zero Network Calls · Local Only</span>
+      </span>
+      <button id="langToggle" class="btn btn-ghost" type="button">한국어</button>
+      <a href="#pro-pack" class="btn btn-accent" data-i18n="getProTop">Pro Pack ($5)</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <h1 data-i18n="heroTitle">Paste logs &amp; <code>.env</code> into AI without leaking secrets — then restore in 1 click.</h1>
+      <p class="hero-desc" data-i18n="heroDesc">
+        Detects API keys, DB credentials, JWTs, emails, cards &amp; Korean PII locally in your browser, swaps them with deterministic placeholders like <code>{{OPENAI_KEY_1}}</code>, and unmasks the AI's reply cleanly.
+      </p>
+      <div class="sample-bar">
+        <span class="sample-label" data-i18n="trySample">Try a sample:</span>
+        <button class="chip" data-sample="env" type="button">.env + Cloud Keys</button>
+        <button class="chip" data-sample="trace" type="button">Stack Trace + JWT</button>
+        <button class="chip" data-sample="kr" type="button">한국어 고객 로그 + PII</button>
+        <button id="clearAllBtn" class="chip chip-danger" type="button" data-i18n="clearAll">Clear &amp; Wipe Vault</button>
+      </div>
+    </section>
+
+    <section class="workspace-grid">
+      <!-- STEP 1: MASK -->
+      <article class="panel">
+        <div class="panel-header">
+          <div>
+            <span class="step-badge">STEP 1</span>
+            <h2 data-i18n="step1Title">Raw Input (Sensitive)</h2>
+          </div>
+          <div class="panel-meta" id="inputStats">0 chars</div>
+        </div>
+        <textarea id="rawInput" spellcheck="false" placeholder="Paste .env, curl, SQL, stack trace, or logs here..."></textarea>
+        <div class="panel-footer">
+          <span class="hint" data-i18n="step1Hint">Never leaves this browser tab.</span>
+          <button id="maskNowBtn" class="btn btn-primary" type="button" data-i18n="maskNow">Mask Secrets</button>
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-header">
+          <div>
+            <span class="step-badge badge-safe">SAFE FOR AI</span>
+            <h2 data-i18n="step1OutTitle">Masked Output</h2>
+          </div>
+          <div class="panel-meta" id="maskedStats">0 secrets masked</div>
+        </div>
+        <textarea id="maskedOutput" spellcheck="false" readonly placeholder="Masked text safe for ChatGPT / Claude / Gemini appears here..."></textarea>
+        <div class="panel-footer">
+          <div id="categoryBadges" class="badges-wrap"></div>
+          <button id="copyMaskedBtn" class="btn btn-primary" type="button" data-i18n="copyMasked">Copy Safe Text</button>
+        </div>
+      </article>
+    </section>
+
+    <!-- STEP 2: UNMASK AI REPLY -->
+    <section class="workspace-grid restore-section">
+      <article class="panel">
+        <div class="panel-header">
+          <div>
+            <span class="step-badge badge-ai">STEP 2</span>
+            <h2 data-i18n="step2Title">Paste AI Reply (with Placeholders)</h2>
+          </div>
+          <button id="demoAiReplyBtn" class="btn btn-ghost btn-sm" type="button" data-i18n="simulateAi">Simulate AI Reply</button>
+        </div>
+        <textarea id="aiReplyInput" spellcheck="false" placeholder="Paste ChatGPT / Claude / Gemini's response containing {{OPENAI_KEY_1}} etc..."></textarea>
+        <div class="panel-footer">
+          <span class="hint" data-i18n="step2Hint">Uses your active local vault tokens automatically.</span>
+          <button id="unmaskBtn" class="btn btn-primary" type="button" data-i18n="restoreNow">Restore Real Values</button>
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-header">
+          <div>
+            <span class="step-badge badge-restored">RESTORED</span>
+            <h2 data-i18n="step2OutTitle">Restored Ready-to-Use Output</h2>
+          </div>
+          <div class="panel-meta" id="restoreStats">0 restored</div>
+        </div>
+        <textarea id="restoredOutput" spellcheck="false" readonly placeholder="Your restored code / config with real values back in place..."></textarea>
+        <div class="panel-footer">
+          <span id="unknownTokensWarning" class="hint warn"></span>
+          <button id="copyRestoredBtn" class="btn btn-primary" type="button" data-i18n="copyRestored">Copy Restored</button>
+        </div>
+      </article>
+    </section>
+
+    <!-- CONTROLS: RULES + VAULT -->
+    <section class="controls-grid">
+      <article class="panel compact">
+        <div class="panel-header">
+          <h3 data-i18n="detectorsTitle">Active Detectors</h3>
+          <span class="panel-meta" data-i18n="detectorsSub">Toggle categories</span>
+        </div>
+        <div id="categoryToggles" class="toggles-grid"></div>
+        <div class="custom-rule-box">
+          <h4 data-i18n="customRuleTitle">Custom Regex Rule &amp; Allowlist</h4>
+          <div class="custom-rule-row">
+            <input id="customRuleName" type="text" placeholder="Token label (e.g. INTERNAL_ID)" />
+            <input id="customRulePattern" type="text" placeholder="Regex (e.g. ACME-\d{5})" />
+            <button id="addCustomRuleBtn" class="btn btn-ghost" type="button" data-i18n="addRule">Add</button>
+          </div>
+          <div id="customRuleError" class="hint warn"></div>
+          <div id="customRulesList" class="badges-wrap"></div>
+          <input id="allowlistInput" class="allowlist-input" type="text" placeholder="Allowlist (comma-separated exact values to never mask)" />
+        </div>
+      </article>
+
+      <article class="panel compact">
+        <div class="panel-header">
+          <h3 data-i18n="vaultTitle">Local Session Vault</h3>
+          <div class="vault-actions">
+            <button id="exportVaultBtn" class="btn btn-ghost btn-sm" type="button" data-i18n="exportVault">Export JSON</button>
+            <label class="btn btn-ghost btn-sm file-label">
+              <span data-i18n="importVault">Import JSON</span>
+              <input id="importVaultInput" type="file" accept="application/json" hidden />
+            </label>
+          </div>
+        </div>
+        <p class="hint" data-i18n="vaultHint">Stored in memory only — refreshing or wiping clears all secrets immediately.</p>
+        <div id="vaultTable" class="vault-table">
+          <div class="empty-state" data-i18n="vaultEmpty">No secrets detected yet. Paste text above to populate the local vault.</div>
+        </div>
+      </article>
+    </section>
+
+    <!-- PRO PACK CTA -->
+    <section id="pro-pack" class="pro-section">
+      <div class="pro-badge" data-i18n="proBadge">LAUNCH OFFER · ONE-TIME PAYMENT</div>
+      <h2 data-i18n="proTitle">Take RedactLoop into your Terminal, CI &amp; Browser</h2>
+      <p class="pro-sub" data-i18n="proSub">
+        The web app is free forever. Upgrade to the <strong>RedactLoop Pro Pack</strong> for local terminal pipes, automated CI secret checks, a Chrome Extension for ChatGPT/Claude/Gemini, and a single-file air-gapped HTML build.
+      </p>
+      <div class="pro-cards">
+        <div class="pro-card">
+          <h3>CLI &amp; CI Secret Gate</h3>
+          <p data-i18n="proCard1">Pipe <code>cat .env | redactloop mask</code>, restore AI edits from stdin, and run <code>redactloop check</code> in pre-commit or CI hooks with zero dependencies.</p>
+        </div>
+        <div class="pro-card">
+          <h3>Chrome Extension (MV3)</h3>
+          <p data-i18n="proCard2">1-click Mask &amp; Unmask popup right next to ChatGPT, Claude, and Gemini — no host spying permissions required.</p>
+        </div>
+        <div class="pro-card">
+          <h3>Offline HTML + Full Source</h3>
+          <p data-i18n="proCard3">Single self-contained HTML file for air-gapped / enterprise machines plus clean MIT-style commercial source code.</p>
+        </div>
+      </div>
+      <div class="pro-cta-row">
+        <a id="buyGumroadBtn" class="btn btn-accent btn-lg" href="#pro-pack" target="_blank" rel="noopener noreferrer">
+          <span data-i18n="buyGumroad">Get Pro Pack — $5 (Pay What You Want)</span>
+        </a>
+        <a id="buyPolarBtn" class="btn btn-ghost btn-lg" href="#pro-pack" target="_blank" rel="noopener noreferrer" data-i18n="buyPolar">
+          Buy via Polar.sh
+        </a>
+      </div>
+      <p id="checkoutStatusNote" class="hint center"></p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>RedactLoop v1.0.0 by LatchLab · 100% local execution · <a href="https://github.com/latchlab-dev/redactloop" target="_blank" rel="noopener noreferrer" style="color:#93c5fd;">Open Source Core on GitHub</a></span>
+  </footer>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

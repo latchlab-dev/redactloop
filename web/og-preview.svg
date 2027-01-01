@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b0e14"/>
+      <stop offset="100%" stop-color="#131e36"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#3b82f6"/>
+      <stop offset="100%" stop-color="#10b981"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <rect x="64" y="64" width="1072" height="502" rx="24" fill="#121722" stroke="#263044" stroke-width="2"/>
+  <rect x="112" y="114" width="64" height="64" rx="16" fill="url(#accent)"/>
+  <text x="144" y="156" text-anchor="middle" font-family="monospace" font-size="28" font-weight="800" fill="#ffffff">RL</text>
+  <text x="196" y="146" font-family="system-ui, sans-serif" font-size="36" font-weight="800" fill="#e6edf7">RedactLoop</text>
+  <text x="196" y="176" font-family="system-ui, sans-serif" font-size="18" fill="#8b9bb4">by LatchLab · 100% Local · Zero Network Calls</text>
+  <text x="112" y="264" font-family="system-ui, sans-serif" font-size="44" font-weight="800" fill="#ffffff">Paste logs &amp; .env into AI safely.</text>
+  <text x="112" y="320" font-family="system-ui, sans-serif" font-size="44" font-weight="800" fill="#6ee7b7">Restore real values in 1 click.</text>
+  <rect x="112" y="368" width="976" height="142" rx="14" fill="#090c12" stroke="#263044" stroke-width="1.5"/>
+  <text x="144" y="416" font-family="monospace" font-size="22" fill="#f87171">OPENAI_API_KEY="sk-proj-9a8b7c6d..."  →</text>
+  <text x="690" y="416" font-family="monospace" font-size="22" fill="#6ee7b7">{{OPENAI_KEY_1}}</text>
+  <text x="144" y="468" font-family="monospace" font-size="22" fill="#93c5fd">DB_URL="postgres://admin:S3cr3t@..."   →</text>
+  <text x="690" y="468" font-family="monospace" font-size="22" fill="#6ee7b7">{{DB_URI_1}}</text>
+</svg>
