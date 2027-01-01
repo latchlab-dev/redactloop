@@ -368,3 +368,35 @@ export function validateCustomRule(pattern, flags = "g") {
     return { valid: false, error: err.message };
   }
 }
+
+const RESIDUAL_PREFIX_CHECKS = [
+  { label: "sk-ant-", regex: /\bsk-ant-[a-zA-Z0-9_-]{6,}/g },
+  { label: "sk-", regex: /\bsk-(?:proj-|svcacct-|live_|test_)?[a-zA-Z0-9_-]{12,}/g },
+  { label: "AKIA/ASIA", regex: /\b(?:AKIA|ASIA)[0-9A-Z]{10,}/g },
+  { label: "ghp_/github_pat_", regex: /\b(?:ghp_|github_pat_|gho_|ghu_|ghs_)[A-Za-z0-9_]{10,}/g },
+  { label: "AIza", regex: /\bAIza[0-9A-Za-z_-]{15,}/g },
+  { label: "eyJ (JWT)", regex: /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}/g },
+  { label: "PEM PRIVATE KEY", regex: /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/g },
+  { label: "xox*- (Slack)", regex: /\bxox[baprs]-[0-9A-Za-z-]{8,}/g },
+  { label: "DB URI credentials", regex: /\b(?:postgres(?:ql)?|mongodb(?:\+srv)?|mysql|redis):\/\/[^\s'"`<>]+:[^\s'"`<>]+@/gi },
+];
+
+/**
+ * Second-layer literal-prefix audit over the final text about to be sent to an LLM.
+ * Catches secrets that may have survived disabled categories or malformed copy-paste.
+ */
+export function scanResidualLeaks(text) {
+  const input = String(text ?? "");
+  const hits = [];
+  for (const check of RESIDUAL_PREFIX_CHECKS) {
+    const matches = input.match(check.regex);
+    if (matches && matches.length > 0) {
+      hits.push({ label: check.label, count: matches.length });
+    }
+  }
+  return {
+    clean: hits.length === 0,
+    totalHits: hits.reduce((acc, h) => acc + h.count, 0),
+    hits,
+  };
+}

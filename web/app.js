@@ -6,6 +6,7 @@ import {
   unmaskText,
   redactPreview,
   validateCustomRule,
+  scanResidualLeaks,
 } from "../core/redactor.js";
 import { APP_CONFIG } from "./config.js";
 
@@ -271,6 +272,24 @@ function runMask(resetVault = false) {
       : `${res.stats.totalReplacements} masked (${res.stats.uniqueSecrets} unique)`;
 
   el.categoryBadges.innerHTML = "";
+  const audit = scanResidualLeaks(res.maskedText);
+  const auditBadge = document.createElement("span");
+  auditBadge.className = "stat-badge";
+  if (audit.clean) {
+    auditBadge.style.borderColor = "rgba(16, 185, 129, 0.5)";
+    auditBadge.style.color = "#6ee7b7";
+    auditBadge.textContent = state.lang === "ko" ? "유출 재검사: 잔여 접두사 0건" : "Leak Audit: 0 residual prefixes";
+  } else {
+    auditBadge.style.borderColor = "rgba(245, 158, 11, 0.65)";
+    auditBadge.style.color = "#fcd34d";
+    const labels = audit.hits.map((h) => h.label).join(", ");
+    auditBadge.textContent =
+      state.lang === "ko"
+        ? `주의: 잔여 패턴 감지 (${labels}) — 이미 전송했다면 키를 교체하세요`
+        : `Warning: residual prefix (${labels}) — rotate key if already sent`;
+  }
+  el.categoryBadges.appendChild(auditBadge);
+
   for (const [cat, count] of Object.entries(res.stats.byCategory)) {
     const b = document.createElement("span");
     b.className = "stat-badge";
@@ -384,12 +403,66 @@ el.addCustomRuleBtn.addEventListener("click", () => {
   runMask(true);
 });
 
-document.getElementById("exportVaultBtn").addEventListener("click", () => {
-  const blob = new Blob([JSON.stringify(state.vault, null, 2)], { type: "application/json" });
+async function deriveAesKey(passphrase, salt) {
+  const enc = new TextEncoder();
+  const baseKey = await crypto.subtle.importKey("raw", enc.encode(passphrase), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt, iterations: 120000, hash: "SHA-256" },
+    baseKey,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"]
+  );
+}
+
+function bytesToBase64(bytes) {
+  let bin = "";
+  bytes.forEach((b) => { bin += String.fromCharCode(b); });
+  return btoa(bin);
+}
+
+function base64ToBytes(b64) {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+document.getElementById("exportVaultBtn").addEventListener("click", async () => {
+  const promptMsg =
+    state.lang === "ko"
+      ? "볼트에는 실제 비밀값이 포함됩니다. AES-GCM 암호화 비밀번호를 입력하세요 (비워두면 평문 JSON으로 저장):"
+      : "This vault contains real secrets. Enter a passphrase to encrypt with AES-GCM (leave blank for plain JSON):";
+  const passphrase = window.prompt(promptMsg, "");
+  if (passphrase === null) return; // Cancelled
+
+  let payload = state.vault;
+  let filename = "redactloop-vault.local.json";
+  if (passphrase.trim() && window.crypto?.subtle) {
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await deriveAesKey(passphrase, salt);
+    const cipherBuf = await crypto.subtle.encrypt(
+      { name: "AES-GCM", iv },
+      key,
+      new TextEncoder().encode(JSON.stringify(state.vault))
+    );
+    payload = {
+      format: "redactloop-encrypted-vault-v1",
+      kdf: "PBKDF2-SHA256-120000",
+      cipher: "AES-256-GCM",
+      salt: bytesToBase64(salt),
+      iv: bytesToBase64(iv),
+      ciphertext: bytesToBase64(new Uint8Array(cipherBuf)),
+    };
+    filename = "redactloop-vault.encrypted.json";
+  }
+
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = "redactloop-vault.local.json";
+  a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
 });
@@ -398,12 +471,30 @@ document.getElementById("importVaultInput").addEventListener("change", async (e)
   const file = e.target.files?.[0];
   if (!file) return;
   try {
-    const parsed = JSON.parse(await file.text());
+    let parsed = JSON.parse(await file.text());
+    if (parsed && parsed.format === "redactloop-encrypted-vault-v1") {
+      const pass = window.prompt(
+        state.lang === "ko" ? "암호화된 볼트 비밀번호를 입력하세요:" : "Enter passphrase to decrypt vault:",
+        ""
+      );
+      if (!pass) return;
+      const key = await deriveAesKey(pass, base64ToBytes(parsed.salt));
+      const plainBuf = await crypto.subtle.decrypt(
+        { name: "AES-GCM", iv: base64ToBytes(parsed.iv) },
+        key,
+        base64ToBytes(parsed.ciphertext)
+      );
+      parsed = JSON.parse(new TextDecoder().decode(plainBuf));
+    }
     state.vault = createVault(parsed);
+    el.unknownTokensWarning.textContent = "";
     renderVault();
     if (el.aiReplyInput.value.trim()) runUnmask();
   } catch {
-    el.unknownTokensWarning.textContent = "Invalid vault JSON file.";
+    el.unknownTokensWarning.textContent =
+      state.lang === "ko"
+        ? "볼트 복호화 또는 JSON 불러오기에 실패했습니다."
+        : "Failed to decrypt or parse vault JSON file.";
   }
   e.target.value = "";
 });

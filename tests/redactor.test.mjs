@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { maskText, unmaskText, isValidLuhn, validateCustomRule } from "../core/redactor.js";
+import { maskText, unmaskText, isValidLuhn, validateCustomRule, scanResidualLeaks } from "../core/redactor.js";
 
 test("masks major cloud, AI, DB, JWT, and email secrets deterministically and restores cleanly", () => {
   const sample = [
@@ -94,4 +94,19 @@ test("masks multiline PEM private keys cleanly", () => {
 test("validates custom regex safely", () => {
   assert.equal(validateCustomRule("[a-z]+").valid, true);
   assert.equal(validateCustomRule("[unclosed").valid, false);
+});
+
+test("scanResidualLeaks flags unmasked literal prefixes and passes clean masked output", () => {
+  const sample = "KEY=sk-proj-1234567890abcdef1234567890abcdef\nAWS=AKIAIOSFODNN7EXAMPLE";
+  // Disable AI keys so OpenAI prefix leaks through
+  const partial = maskText(sample, { enabledCategories: { ai_key: false } });
+  const leakAudit = scanResidualLeaks(partial.maskedText);
+  assert.equal(leakAudit.clean, false);
+  assert.ok(leakAudit.hits.some((h) => h.label === "sk-"));
+
+  // With default categories enabled, output passes residual audit cleanly
+  const clean = maskText(sample);
+  const cleanAudit = scanResidualLeaks(clean.maskedText);
+  assert.equal(cleanAudit.clean, true);
+  assert.equal(cleanAudit.totalHits, 0);
 });
