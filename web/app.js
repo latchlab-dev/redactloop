@@ -87,13 +87,14 @@ const RESIDUAL_ID_TO_CATEGORY = {
 
 const I18N = {
   en: {
-    tagline: "100% Local Reversible Secret Redactor for AI",
     offlineBadge: "Zero Network Calls · CSP Enforced",
     getProTop: `Pro Pack (${APP_CONFIG.proPriceSuggested})`,
-    heroTitle: "Paste logs & <code>.env</code> into AI without leaking secrets — then restore in 1 click.",
+    heroTitle: "Hide your keys from AI. Get them back in the answer.",
     heroDesc:
       "Detects API keys, DB credentials, JWTs, emails, cards & Korean PII locally in your browser, swaps them with deterministic placeholders like <code>{{OPENAI_KEY_1}}</code>, and unmasks the AI's reply with built-in prompt-injection exfiltration checks.",
-    trySample: "Try a sample:",
+    trySample: "Try an example",
+    stepSend: "1. Before you send it to AI",
+    stepReceive: "2. When the answer comes back",
     newSession: "New Session (Reset Vault)",
     clearAll: "Clear & Wipe Vault",
     step1Title: "Raw Input (Sensitive)",
@@ -125,7 +126,6 @@ const I18N = {
     importVault: "Import JSON",
     vaultHint: "Kept in tab memory only; page unload or wipe clears JS references immediately.",
     vaultEmpty: "No secrets detected yet. Paste text above to populate the local vault.",
-    proBadge: "LAUNCH OFFER · ONE-TIME PAYMENT",
     proTitle: "Take RedactLoop into your Terminal, CI & Browser",
     proSub:
       "The web app is free forever. Upgrade to the <strong>RedactLoop Pro Pack</strong> for local terminal pipes, AES-256-GCM encrypted CLI vaults (PBKDF2-SHA256 600k + AAD), recursive CI secret checks with SARIF output, a minimal-permission Chrome Extension popup, and a single-file air-gapped HTML build.",
@@ -137,15 +137,17 @@ const I18N = {
       "Single self-contained HTML file (with hash-locked CSP & SHA256SUMS) for air-gapped / enterprise machines plus full source code.",
     buyGumroad: `Get Pro Pack — Pay What You Want (${APP_CONFIG.proPriceDisplay}, suggested ${APP_CONFIG.proPriceSuggested})`,
     buyPolar: "Buy via Polar.sh",
+    footerAll: "All LatchLab tools",
   },
   ko: {
-    tagline: "AI 채팅용 100% 로컬 가역 비밀정보 마스킹 도구",
     offlineBadge: "네트워크 전송 0건 · CSP 강제 차단",
     getProTop: `Pro 팩 (${APP_CONFIG.proPriceSuggested})`,
-    heroTitle: "API 키·<code>.env</code>·로그를 유출 없이 AI에 붙여넣고, 답변은 클릭 한 번에 복원하세요.",
+    heroTitle: "키는 가려서 보내고, 답변은 원래 값으로 받으세요.",
     heroDesc:
       "브라우저 안에서만 API 키, DB 비밀번호, JWT, 이메일, 카드번호, 한국 휴대폰/주민번호를 감지해 <code>{{OPENAI_KEY_1}}</code> 형태로 치환하고, AI 답변 복원 시 외부 URL/curl 탈취(프롬프트 인젝션) 여부까지 함께 검사합니다.",
-    trySample: "예시 바로 체험:",
+    trySample: "예시로 해보기",
+    stepSend: "1. AI에 보내기 전에",
+    stepReceive: "2. AI 답변을 받은 뒤에",
     newSession: "새 대화 (볼트 초기화)",
     clearAll: "전체 초기화 & 볼트 삭제",
     step1Title: "원본 입력 (민감 정보 포함)",
@@ -177,7 +179,6 @@ const I18N = {
     importVault: "JSON 불러오기",
     vaultHint: "브라우저 탭 메모리에만 보관되며 페이지 이탈·초기화 시 참조를 즉시 해제합니다.",
     vaultEmpty: "아직 감지된 민감 정보가 없습니다. 위에 텍스트를 붙여넣어 보세요.",
-    proBadge: "런칭 특가 · 1회 결제 (구독 없음)",
     proTitle: "터미널 · CI · 크롬 확장으로 워크플로우를 확장하세요",
     proSub:
       "웹 도구는 평생 무료입니다. <strong>RedactLoop Pro 팩</strong>에는 AES-256-GCM(PBKDF2 600k + AAD) 암호화 볼트 지원 터미널 CLI, 디렉터리 재귀·SARIF 지원 CI 검사기, 최소 권한 Chrome 확장 팝업, CSP 해시 고정 오프라인 단일 HTML 파일이 포함됩니다.",
@@ -189,6 +190,7 @@ const I18N = {
       "폐쇄망·사내 PC에서 인터넷 없이 열리는 CSP 해시 잠금 단일 HTML 파일과 SHA256SUMS, 전체 소스 코드가 포함됩니다.",
     buyGumroad: `Pro 팩 받기 — 원하는 금액 결제 (${APP_CONFIG.proPriceDisplay}, 권장 ${APP_CONFIG.proPriceSuggested})`,
     buyPolar: "Polar.sh에서 구매",
+    footerAll: "LatchLab 도구 모두 보기",
   },
 };
 
